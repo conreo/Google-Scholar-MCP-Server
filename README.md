@@ -10,32 +10,62 @@ Go Scholar runs locally as a [Model Context Protocol](https://modelcontextprotoc
 
 ## Quick start
 
-### 1. Build the server
+### 1. Install the Go binary
 
-Run these commands from the repository root on macOS or Linux.
+From the repository root on macOS or Linux, build a single executable in your user account. The server will keep working if you move the checkout.
 
 ```sh
-CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o bin/go-scholar .
-printf '%s\n' "$PWD/bin/go-scholar"
+mkdir -p "$HOME/.local/bin"
+CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o "$HOME/.local/bin/go-scholar" .
 ```
 
-The second command prints the absolute path you’ll use in your client.
+To update, repeat the build after pulling changes and restart your client. The commands below use the absolute path, so you don't need to change your shell's `PATH`.
 
 ### 2. Connect your MCP client
 
-For clients that use an `mcpServers` configuration, add the following entry and replace the example path with the one printed above. If you already have other servers, add only the `scholar` entry inside your existing `mcpServers` object.
+Run the command for each CLI you use. These commands register `scholar` across projects for your user account. If you already have a different server named `scholar`, choose another name before registering.
+
+| Client | Install | Verify |
+|---|---|---|
+| Claude Code | `claude mcp add --scope user scholar -- "$HOME/.local/bin/go-scholar"` | `claude mcp get scholar` |
+| Codex CLI | `codex mcp add scholar -- "$HOME/.local/bin/go-scholar"` | `codex mcp get scholar` |
+| Pi coding agent | `pi mcp add scholar -- "$HOME/.local/bin/go-scholar"` | `pi mcp list` |
+| Antigravity CLI | `agy mcp add scholar "$HOME/.local/bin/go-scholar"` | `agy mcp list` |
+
+Start a new session after registering. Claude Code and Pi can check connectivity. Codex and Antigravity list the configured command and whether the server is enabled.
+
+<details>
+<summary>Other MCP clients and manual JSON configuration</summary>
+
+Run `printf '%s\n' "$HOME/.local/bin/go-scholar"` to get the full path. For clients that use an `mcpServers` configuration, replace the example path below with that output. Merge only the `scholar` entry if you already have servers configured.
 
 ```json
 {
   "mcpServers": {
     "scholar": {
-      "command": "/absolute/path/to/bin/go-scholar"
+      "command": "/home/yourname/.local/bin/go-scholar"
     }
   }
 }
 ```
 
 For a client with a setup form, choose **stdio**, enter the executable path as the command, and leave the arguments empty. Restart the client and check that it lists 11 tools.
+
+</details>
+
+<details>
+<summary>Remove the server from a client</summary>
+
+Run only the commands for clients you want to disconnect. These leave the shared executable in place.
+
+```sh
+claude mcp remove scholar -s user
+codex mcp remove scholar
+pi mcp remove scholar
+agy mcp remove scholar
+```
+
+</details>
 
 ### 3. Try a lookup
 
@@ -47,7 +77,7 @@ Open Library should identify the MIT Press hardcover of *Deep Learning*, ISBN-10
 <summary>Check the executable without a client or internet connection</summary>
 
 ```sh
-printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | bin/go-scholar
+printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | "$HOME/.local/bin/go-scholar"
 ```
 
 The server should print one JSON response containing the tool names and input schemas, then exit when the pipe closes.
