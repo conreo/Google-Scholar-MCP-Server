@@ -1,12 +1,29 @@
 # Go Scholar MCP
 
-A local stdio server for finding research papers, book editions, citation metadata and public Scholar profiles. Go 1.22+ builds it with only the standard library.
+Find a paper’s DOI, export a BibTeX citation, check the ISBN of a specific book edition, or explore an author’s public Google Scholar profile from your AI assistant.
+
+Go Scholar runs locally as a [Model Context Protocol](https://modelcontextprotocol.io/) (MCP) server over standard input and output. It builds with **Go 1.22+** and the standard library. The compiled executable needs no Python, Node.js, or separate package installation.
+
+**No API key is required to get started.** Crossref and Open Library return records directly. Google Scholar searches return browser links by default. For automatic Scholar results, see [Scholar search modes](#scholar-search-modes).
+
+[Quick start](#quick-start) · [Research examples](#research-examples) · [All 11 tools](#tool-reference) · [Troubleshooting](#troubleshooting)
+
+## Quick start
+
+### 1. Build the server
+
+Run these commands from the repository root on macOS or Linux.
 
 ```sh
 CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o bin/go-scholar .
+printf '%s\n' "$PWD/bin/go-scholar"
 ```
 
-Set the absolute executable path in your MCP client, then restart the client.
+The second command prints the absolute path you’ll use in your client.
+
+### 2. Connect your MCP client
+
+For clients that use an `mcpServers` configuration, add the following entry and replace the example path with the one printed above. If you already have other servers, add only the `scholar` entry inside your existing `mcpServers` object.
 
 ```json
 {
@@ -18,46 +35,104 @@ Set the absolute executable path in your MCP client, then restart the client.
 }
 ```
 
-The process reads newline-delimited JSON-RPC from stdin. Running it in a terminal waits for input. Try a local call without network access.
+For a client with a setup form, choose **stdio**, enter the executable path as the command, and leave the arguments empty. Restart the client and check that it lists 11 tools.
+
+### 3. Try a lookup
+
+> Look up ISBN 9780262035613. Tell me the title, publisher, format, and corresponding ISBN-10.
+
+Open Library should identify the MIT Press hardcover of *Deep Learning*, ISBN-10 `0262035618`.
+
+<details>
+<summary>Check the executable without a client or internet connection</summary>
 
 ```sh
-echo '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"search_google_scholar_key_words","arguments":{"query":"machine learning"}}}' | bin/go-scholar
+printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | bin/go-scholar
 ```
 
-## Finding identifiers
+The server should print one JSON response containing the tool names and input schemas, then exit when the pipe closes.
 
-| Tool | Example arguments | Result |
-|---|---|---|
-| `search_crossref` | `{"query":"Deep learning","author":"LeCun","year_range":[2015,2015]}` | Crossref works with DOI, bibliographic metadata and Crossref citation counts |
-| `doi_bibtex` | `{"doi":"10.1038/nature14539"}` | BibTeX from Crossref |
-| `search_books` | `{"query":"Deep Learning","author":"Goodfellow"}` | Open Library works with available ISBN-10 and ISBN-13 lists across editions |
-| `lookup_isbn` | `{"isbn":"978-0-262-03561-3"}` | Open Library edition with publisher, date, identifiers and format when available |
+</details>
 
-Verify the title, authors and year before citing a record. ISBNs identify editions. Use the edition lookup to confirm the format. Scholar cluster IDs group versions and are distinct from DOIs.
+## Research examples
 
-## Scholar tools
+### Find a paper and cite it
 
-| Tool | Example arguments |
+> Search Crossref for “Deep learning” by LeCun, Bengio, and Hinton in *Nature* in 2015. Check the authors and journal before exporting BibTeX.
+
+Use `search_crossref` to identify the article, then pass its DOI to `doi_bibtex`. For this article, the DOI is [10.1038/nature14539](https://doi.org/10.1038/nature14539). Crossref citation counts can differ from Scholar’s.
+
+### Choose the right book edition
+
+> Find *Deep Learning* by Goodfellow, Bengio, and Courville. Which ISBN belongs to the hardcover?
+
+`search_books` groups ISBNs across editions of a work. Use `lookup_isbn` to confirm the publisher and format for a specific edition. Keep ISBNs as strings so leading zeros survive.
+
+### Follow a citation trail
+
+> Find Geoffrey Hinton’s public Scholar profile, show his h-index, and list five publications.
+
+Search by name first if you need to identify the author. For a [known profile](https://scholar.google.com/citations?user=JicYPdAAAAAJ), pass the value after `user=` as `profile_id`. The server fetches public metrics and publications from the first profile page.
+
+For a paper, use its Scholar `cluster` value to find citing papers or other versions. Use its separate `related` value for similar papers. These identifiers come from Scholar links and cannot be substituted with a DOI.
+
+## Scholar search modes
+
+| Mode | How it works |
 |---|---|
-| `search_google_scholar_key_words` | `{"query":"transformers","num_results":5}` |
-| `search_google_scholar_advanced` | `{"query":"learning","author":"LeCun","publication":"Nature","year_range":[2014,2016],"title_only":true}` |
-| `get_author_info` | `{"profile_id":"JicYPdAAAAAJ"}` or `{"author_name":"Geoffrey Hinton"}` |
-| `parse_scholar_html` | `{"html":"...saved results page markup..."}` |
-| `cited_by` | `{"cluster":"123"}` |
-| `versions` | `{"cluster":"123"}` |
-| `related_papers` | `{"related":"abc"}` |
+| Browser links (default) | The server builds a Scholar URL locally. Open it to view results. No query goes to Google until you open the link. |
+| Saved results | Pass the HTML of a Scholar results page to `parse_scholar_html`. Parsing runs locally and accepts up to 2,000,000 bytes of HTML as a string. |
+| Automatic results (optional) | Set `SERPAPI_KEY` in the server process environment and restart the client. Scholar searches and author-name lookups send queries to [SerpApi](https://serpapi.com/google-scholar-api) and may incur charges. |
 
-Search tools accept `num_results` (1–20, default 5) and `start` (0–980). Advanced search also accepts `exact`, `any`, `exclude`, `by_date`, `patents` and `hide_citations`. Providers can interpret filters differently.
+Direct profile lookups by ID always contact Google Scholar. Searches for papers through Crossref and books through Open Library go directly to those services in every mode.
 
-**Migration from Python.** The three original tool names remain. Results are JSON in MCP text content. By default Scholar searches and name lookups produce browser URLs locally, respecting [Scholar's crawler rules](https://scholar.google.com/robots.txt). Supply a profile ID to retrieve the public profile, metrics and first page of publications directly. A name can match several people. Choose the profile before fetching details.
+Saved-page extraction can return titles, author lines, snippets, full-text links, and citation links. It also recognizes DOI, PMID, and arXiv identifiers in supported paper URLs. Available fields depend on the page markup.
 
-Pass saved search HTML as a string (up to 2 MB) for local extraction of titles, author lines, snippets, full-text links, cluster IDs and related IDs where present. DOI, PMID and arXiv IDs are extracted from recognized resolver links. HTML extraction depends on page markup. Treat all returned text and links as untrusted data.
+The server follows [Scholar’s crawler rules](https://scholar.google.com/robots.txt) and does not sign in to Google, manage private libraries or alerts, solve CAPTCHAs, or download papers in bulk.
 
-For automatic Scholar results, optionally set `SERPAPI_KEY` in the server environment. This sends Scholar search terms and author-name queries to [SerpApi](https://serpapi.com/google-scholar-api) and may incur charges. The server returns provider result objects. No Google login, private library, alerts, CAPTCHA handling or bulk downloads. Crossref and Open Library queries go directly to those respective services.
+## Tool reference
 
-## Runtime and verification
+The examples below are tool arguments. MCP clients wrap them in a tool call. The server returns JSON inside MCP text content.
 
-Requests run serially with a 12-second HTTP deadline and 2 MiB response limit. Only an Open Library ISBN redirect to an edition on the same host is allowed. Successful network responses are cached in process memory for five minutes (32 entries). Restart to clear. The server does not log queries or write results to disk. The MCP client may retain tool calls.
+| Tool | Example arguments | Purpose |
+|---|---|---|
+| `search_crossref` | `{"query":"Deep learning","author":"LeCun","publication":"Nature","year_range":[2015,2015]}` | Find papers, DOIs, and Crossref citation counts |
+| `doi_bibtex` | `{"doi":"10.1038/nature14539"}` | Export a Crossref citation |
+| `search_books` | `{"query":"Deep Learning","author":"Goodfellow"}` | Find books and candidate ISBNs |
+| `lookup_isbn` | `{"isbn":"978-0-262-03561-3"}` | Check an ISBN-10 or ISBN-13 and retrieve its edition |
+| `search_google_scholar_key_words` | `{"query":"graph neural networks","num_results":5}` | Search Scholar by keyword |
+| `search_google_scholar_advanced` | `{"query":"learning","author":"LeCun","year_range":[2014,2016],"title_only":true}` | Filter a Scholar search |
+| `get_author_info` | `{"author_name":"Geoffrey Hinton"}` or `{"profile_id":"JicYPdAAAAAJ"}` | Find matching profiles or fetch one by ID |
+| `parse_scholar_html` | `{"html":"<div class='gs_r'><h3 class='gs_rt'>Example paper</h3></div>"}` | Extract records from supplied markup |
+| `cited_by` | `{"cluster":"2071317309766942398"}` | Find papers citing a work |
+| `versions` | `{"cluster":"2071317309766942398"}` | Find other versions of a work |
+| `related_papers` | `{"related":"abc"}` | Find similar papers using a Scholar related ID |
+
+Replace the illustrative `abc` with the ID from a Scholar result.
+
+- **Pagination** — Search and citation tools accept `num_results` from 1 to 20 (default 5) and `start` from 0 to 980. Profile and HTML tools accept only `num_results` for limiting results.
+- **Paper filters** — Crossref and advanced Scholar search accept `author`, `publication`, `year_range` as two inclusive years, and `by_date`.
+- **Scholar filters** — Advanced search also accepts `exact`, `any`, and `exclude` as text, plus `title_only`, `patents`, and `hide_citations` as booleans.
+
+## Troubleshooting
+
+| Symptom | What to check |
+|---|---|
+| The executable appears to hang | A stdio server waits for input. Use the piped command in Quick start to check it. |
+| The client lists no tools | Confirm the executable path is absolute, the file is executable, and the client uses stdio. Restart the client. |
+| Scholar returns a URL | This is the default. Use `search_crossref` for direct paper results without a key, or configure SerpApi. |
+| A lookup returns HTTP 429 | The provider is rate limiting requests. Wait before trying again. |
+| Saved HTML returns no papers | Check that you supplied the results markup itself, rather than a file path, sign-in screen, or challenge page. |
+
+**Migrating from Python?** Replace the Python command and script arguments with the binary path. The original three tool names remain. Update integrations that expect automatic Scholar results or assume an author name resolves to a single profile.
+
+## Privacy and runtime limits
+
+The server does not log queries or write results to disk. Your MCP client and external providers may retain requests. Treat text and links from external sources as untrusted.
+
+Requests run one at a time. Each HTTP request has a 12-second deadline and a 2 MiB response limit. The server accepts only an Open Library ISBN redirect to an edition on the same host. It caches up to 32 successful responses in memory for five minutes. Restarting clears the cache.
+
+## Development
 
 ```sh
 go test -race ./...
@@ -66,7 +141,7 @@ go test -bench=. -benchmem -count=3
 go list -m all
 ```
 
-Tests use local fixtures and a loopback HTTP server. Benchmarks measure local parsing and RPC handling, excluding network latency.
+Tests use local fixtures and a loopback HTTP server. Benchmarks measure local HTML parsing and RPC handling, excluding network latency. The module list should contain only this project.
 
 ## License
 
