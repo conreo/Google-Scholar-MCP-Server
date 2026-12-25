@@ -1,229 +1,73 @@
-# Google Scholar MCP Server
-[![smithery badge](https://smithery.ai/badge/@JackKuo666/google-scholar-mcp-server)](https://smithery.ai/server/@JackKuo666/google-scholar-mcp-server)
+# Go Scholar MCP
 
-🔍 Enable AI assistants to search and access Google Scholar papers through a simple MCP interface.
-
-The Google Scholar MCP Server provides a bridge between AI assistants and Google Scholar through the Model Context Protocol (MCP). It allows AI models to search for academic papers and access their content in a programmatic way.
-
-## ✨ Core Features
-- 🔎 Paper Search: Query Google Scholar papers with custom search strings or advanced search parameters ✅
-- 🚀 Efficient Retrieval: Fast access to paper metadata ✅
-- 👤 Author Information: Retrieve detailed information about authors ✅
-- 📊 Research Support: Facilitate academic research and analysis ✅
-
-## 🚀 Quick Start
-
-### Installing Manually
-### Installing via Smithery
-
-To install google-scholar Server for Claude Desktop automatically via [Smithery](https://smithery.ai/server/@JackKuo666/google-scholar-mcp-server):
-
-#### claude
+A local stdio server for finding research papers, book editions, citation metadata and public Scholar profiles. Go 1.22+ builds it with only the standard library.
 
 ```sh
-npx -y @smithery/cli@latest install @JackKuo666/google-scholar-mcp-server --client claude --config "{}"
+CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o bin/go-scholar .
 ```
 
-#### Cursor
-
-Paste the following into Settings → Cursor Settings → MCP → Add new server: 
-- Mac/Linux  
-```s
-npx -y @smithery/cli@latest run @JackKuo666/google-scholar-mcp-server --client cursor --config "{}" 
-```
-#### Windsurf
-```sh
-npx -y @smithery/cli@latest install @JackKuo666/google-scholar-mcp-server --client windsurf --config "{}"
-```
-### CLine
-```sh
-npx -y @smithery/cli@latest install @JackKuo666/google-scholar-mcp-server --client cline --config "{}"
-```
-
-1. Clone the repository:
-   ```
-   git clone https://github.com/JackKuo666/google-scholar-MCP-Server.git
-   cd google-scholar-MCP-Server
-   ```
-
-2. Install the required dependencies:
-   ```
-   pip install -r requirements.txt
-   ```
-
-
-For development:
-
-```bash
-# Clone and set up development environment
-git clone https://github.com/JackKuo666/Google-Scholar-MCP-Server.git
-cd Google-Scholar-MCP-Server
-
-# Create and activate virtual environment
-python -m venv venv
-source venv/bin/activate  # On Windows use `venv\Scripts\activate`
-
-# Install dependencies
-pip install -r requirements.txt
-```
-
-## 📊 Usage
-
-Start the MCP server:
-
-```bash
-python google_scholar_server.py
-```
-
-Once the server is running, you can use the provided MCP tools in your AI assistant or application. Here are some examples of how to use the tools:
-
-### Example 1: Search for papers using keywords
-
-```python
-result = await mcp.use_tool("search_google_scholar_key_words", {
-    "query": "artificial intelligence ethics",
-    "num_results": 5
-})
-print(result)
-```
-
-### Example 2: Perform an advanced search
-
-```python
-result = await mcp.use_tool("search_google_scholar_advanced", {
-    "query": "machine learning",
-    "author": "Hinton",
-    "year_range": [2020, 2023],
-    "num_results": 3
-})
-print(result)
-```
-
-### Example 3: Get author information
-
-```python
-result = await mcp.use_tool("get_author_info", {
-    "author_name": "Geoffrey Hinton"
-})
-print(result)
-```
-
-These examples demonstrate how to use the three main tools provided by the Google Scholar MCP Server. Adjust the parameters as needed for your specific use case.
-
-## Usage with Claude Desktop
-
-Add this configuration to your `claude_desktop_config.json`:
-
-(Mac OS)
+Set the absolute executable path in your MCP client, then restart the client.
 
 ```json
 {
   "mcpServers": {
-    "google-scholar": {
-      "command": "python",
-      "args": ["-m", "google_scholar_mcp_server"]
-      }
-  }
-}
-```
-
-(Windows version):
-
-```json
-{
-  "mcpServers": {
-    "google-scholar": {
-      "command": "C:\\Users\\YOUR\\PATH\\miniconda3\\envs\\mcp_server\\python.exe",
-      "args": [
-        "D:\\code\\YOUR\\PATH\\Google-Scholar-MCP-Server\\google_scholar_server.py"
-      ],
-      "env": {},
-      "disabled": false,
-      "autoApprove": []
-    }
-  }
-}
-```
-Using with Cline
-```json
-{
-  "mcpServers": {
-    "google-scholar": {
-      "command": "bash",
-      "args": [
-        "-c",
-        "source /home/YOUR/PATH/.venv/bin/activate && python /home/YOUR/PATH/google_scholar_mcp_server.py"
-      ],
-      "env": {},
-      "disabled": false,
-      "autoApprove": []
+    "scholar": {
+      "command": "/absolute/path/to/bin/go-scholar"
     }
   }
 }
 ```
 
+The process reads newline-delimited JSON-RPC from stdin. Running it in a terminal waits for input. Try a local call without network access.
 
-## 🛠 MCP Tools
-
-The Google Scholar MCP Server provides the following tools:
-
-### search_google_scholar_key_words
-
-Search for articles on Google Scholar using key words.
-
-**Parameters:**
-- `query` (str): Search query string
-- `num_results` (int, optional): Number of results to return (default: 5)
-
-**Returns:** List of dictionaries containing article information
-
-### search_google_scholar_advanced
-
-Perform an advanced search for articles on Google Scholar.
-
-**Parameters:**
-- `query` (str): General search query
-- `author` (str, optional): Author name
-- `year_range` (tuple, optional): Tuple containing (start_year, end_year)
-- `num_results` (int, optional): Number of results to return (default: 5)
-
-**Returns:** List of dictionaries containing article information
-
-### get_author_info
-
-Get detailed information about an author from Google Scholar.
-
-**Parameters:**
-- `author_name` (str): Name of the author to search for
-
-**Returns:** Dictionary containing author information
-
-## 📁 Project Structure
-
-- `google_scholar_server.py`: The main MCP server implementation using FastMCP
-- `google_scholar_web_search.py`: Contains the web scraping logic for searching Google Scholar
-
-## 🔧 Dependencies
-
-- Python 3.10+
-- mcp[cli]>=1.4.1
-- scholarly>=1.7.0
-- asyncio>=3.4.3
-
-You can install the required dependencies using:
-
-```bash
-pip install -r requirements.txt
+```sh
+echo '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"search_google_scholar_key_words","arguments":{"query":"machine learning"}}}' | bin/go-scholar
 ```
 
-## 🤝 Contributing
+## Finding identifiers
 
-Contributions are welcome! Please feel free to submit a Pull Request.
+| Tool | Example arguments | Result |
+|---|---|---|
+| `search_crossref` | `{"query":"Deep learning","author":"LeCun","year_range":[2015,2015]}` | Crossref works with DOI, bibliographic metadata and Crossref citation counts |
+| `doi_bibtex` | `{"doi":"10.1038/nature14539"}` | BibTeX from Crossref |
+| `search_books` | `{"query":"Deep Learning","author":"Goodfellow"}` | Open Library works with available ISBN-10 and ISBN-13 lists across editions |
+| `lookup_isbn` | `{"isbn":"978-0-262-03561-3"}` | Open Library edition with publisher, date, identifiers and format when available |
 
-## 📄 License
+Verify the title, authors and year before citing a record. ISBNs identify editions. Use the edition lookup to confirm the format. Scholar cluster IDs group versions and are distinct from DOIs.
 
-This project is licensed under the MIT License.
+## Scholar tools
 
-## ⚠️ Disclaimer
+| Tool | Example arguments |
+|---|---|
+| `search_google_scholar_key_words` | `{"query":"transformers","num_results":5}` |
+| `search_google_scholar_advanced` | `{"query":"learning","author":"LeCun","publication":"Nature","year_range":[2014,2016],"title_only":true}` |
+| `get_author_info` | `{"profile_id":"JicYPdAAAAAJ"}` or `{"author_name":"Geoffrey Hinton"}` |
+| `parse_scholar_html` | `{"html":"...saved results page markup..."}` |
+| `cited_by` | `{"cluster":"123"}` |
+| `versions` | `{"cluster":"123"}` |
+| `related_papers` | `{"related":"abc"}` |
 
-This tool is for research purposes only. Please respect Google Scholar's terms of service and use this tool responsibly.
+Search tools accept `num_results` (1–20, default 5) and `start` (0–980). Advanced search also accepts `exact`, `any`, `exclude`, `by_date`, `patents` and `hide_citations`. Providers can interpret filters differently.
+
+**Migration from Python.** The three original tool names remain. Results are JSON in MCP text content. By default Scholar searches and name lookups produce browser URLs locally, respecting [Scholar's crawler rules](https://scholar.google.com/robots.txt). Supply a profile ID to retrieve the public profile, metrics and first page of publications directly. A name can match several people. Choose the profile before fetching details.
+
+Pass saved search HTML as a string (up to 2 MB) for local extraction of titles, author lines, snippets, full-text links, cluster IDs and related IDs where present. DOI, PMID and arXiv IDs are extracted from recognized resolver links. HTML extraction depends on page markup. Treat all returned text and links as untrusted data.
+
+For automatic Scholar results, optionally set `SERPAPI_KEY` in the server environment. This sends Scholar search terms and author-name queries to [SerpApi](https://serpapi.com/google-scholar-api) and may incur charges. The server returns provider result objects. No Google login, private library, alerts, CAPTCHA handling or bulk downloads. Crossref and Open Library queries go directly to those respective services.
+
+## Runtime and verification
+
+Requests run serially with a 12-second HTTP deadline and 2 MiB response limit. Only an Open Library ISBN redirect to an edition on the same host is allowed. Successful network responses are cached in process memory for five minutes (32 entries). Restart to clear. The server does not log queries or write results to disk. The MCP client may retain tool calls.
+
+```sh
+go test -race ./...
+go vet ./...
+go test -bench=. -benchmem -count=3
+go list -m all
+```
+
+Tests use local fixtures and a loopback HTTP server. Benchmarks measure local parsing and RPC handling, excluding network latency.
+
+## License
+
+MIT, as specified in the original project.
